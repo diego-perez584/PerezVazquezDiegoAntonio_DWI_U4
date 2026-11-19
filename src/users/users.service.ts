@@ -27,6 +27,10 @@ export class UsersService {
     return this.usersRepository.findOne({ where: { id } });
   }
 
+  findPublicByEmail(email: string): Promise<User | null> {
+    return this.usersRepository.findOne({ where: { email } });
+  }
+
   create(name: string, email: string, passwordHash: string): Promise<User> {
     const user = this.usersRepository.create({ name, email, passwordHash });
     return this.usersRepository.save(user);
