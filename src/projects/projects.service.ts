@@ -56,11 +56,23 @@ export class ProjectsService {
     await this.projectsRepository.remove(project);
   }
 
+  async findForMember(userId: string, projectId: string): Promise<Project> {
+    const project = await this.findByIdOrFail(projectId);
+    await this.teamsService.assertMember(userId, project.team.id);
+    return project;
+  }
+
   private async findByIdWithRoleCheck(
     userId: string,
     projectId: string,
     allowedRoles: TeamRole[],
   ): Promise<Project> {
+    const project = await this.findByIdOrFail(projectId);
+    await this.teamsService.assertRole(userId, project.team.id, allowedRoles);
+    return project;
+  }
+
+  private async findByIdOrFail(projectId: string): Promise<Project> {
     const project = await this.projectsRepository.findOne({
       where: { id: projectId },
       relations: { team: true },
@@ -68,7 +80,6 @@ export class ProjectsService {
     if (!project) {
       throw new NotFoundException('Proyecto no encontrado');
     }
-    await this.teamsService.assertRole(userId, project.team.id, allowedRoles);
     return project;
   }
 }

@@ -48,6 +48,9 @@ lerna-debug.log*
 # base de datos local
 /data
 
+# certificados de Let's Encrypt (contienen la llave privada)
+/certbot
+
 # temp directory
 .temp
 .tmp

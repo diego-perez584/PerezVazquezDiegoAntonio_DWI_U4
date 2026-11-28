@@ -1,0 +1,56 @@
+# Modo HTTPS (producción): requiere el certificado de Let's Encrypt ya emitido para ${DOMAIN}.
+
+# IPs fijas de docker-compose.yml: si una réplica se apaga, nginx reintenta en la otra
+upstream taskflow_api {
+    zone taskflow_api 64k;  # turno y fallas compartidos entre los workers de nginx
+    server 172.28.0.11:3000 max_fails=3 fail_timeout=10s;  # api_1
+    server 172.28.0.12:3000 max_fails=3 fail_timeout=10s;  # api_2
+}
+
+limit_req_zone $binary_remote_addr zone=login:10m rate=5r/m;
+
+server {
+    listen 80;
+    server_name ${DOMAIN};
+    server_tokens off;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+    server_tokens off;
+
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 1s;
+    proxy_next_upstream error timeout http_502 http_503 http_504;
+
+    location = /api/auth/login {
+        limit_req zone=login burst=4 nodelay;
+        limit_req_status 429;
+        proxy_pass http://taskflow_api;
+    }
+
+    location / {
+        proxy_pass http://taskflow_api;
+    }
+}

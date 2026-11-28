@@ -1,12 +1,18 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { createObserveModule } from '@nestjs/observe';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { TeamsModule } from './teams/teams.module';
 import { ProjectsModule } from './projects/projects.module';
+import { TasksModule } from './tasks/tasks.module';
+import { CommentsModule } from './comments/comments.module';
+import { StatsModule } from './stats/stats.module';
+import { HolidaysModule } from './holidays/holidays.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -24,18 +30,28 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        type: 'sqljs',
-        location: config.get('DB_PATH', 'data/taskflow.sqlite'),
-        autoSave: true,
+        type: 'postgres',
+        host: config.get<string>('DB_HOST', 'localhost'),
+        port: Number(config.get('DB_PORT', 5432)),
+        username: config.get<string>('DB_USER', 'taskflow'),
+        password: config.get<string>('DB_PASSWORD'),
+        database: config.get<string>('DB_NAME', 'taskflow'),
+        ssl: config.get('DB_SSL') === 'true',
         autoLoadEntities: true,
-        synchronize: true,
+        synchronize: config.get('DB_SYNCHRONIZE', 'true') === 'true',
       }),
     }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     UsersModule,
     AuthModule,
     HealthModule,
     TeamsModule,
     ProjectsModule,
+    TasksModule,
+    CommentsModule,
+    StatsModule,
+    HolidaysModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
